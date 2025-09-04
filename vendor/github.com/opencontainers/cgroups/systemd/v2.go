@@ -180,13 +180,17 @@ func unifiedResToSystemdProps(cm *dbusConnManager, res map[string]string) (props
 				newProp("TasksMax", num))
 
 		case "memory.oom.group":
-			// Setting this to 1 is roughly equivalent to OOMPolicy=kill
-			// (as per systemd.service(5) and
-			// https://www.kernel.org/doc/html/latest/admin-guide/cgroup-v2.html),
-			// but it's not clear what to do if it is unset or set
-			// to 0 in runc update, as there are two other possible
-			// values for OOMPolicy (continue/stop).
-			fallthrough
+			value, err := strconv.ParseUint(v, 10, 64)
+			if err != nil {
+				return nil, fmt.Errorf("unified resource %q value conversion error: %w", k, err)
+			}
+                        if value == 0 {
+                                props = append(props, newProp("OOMPolicy", "continue"))
+                        } else if value == 1 {
+                                props = append(props, newProp("OOMPolicy", "kill"))
+                        } else {
+                                logrus.Debugf("don't know how to convert memory.oom.group=%d; skipping (will still be applied to cgroupfs)")
+                        }
 
 		default:
 			// Ignore the unknown resource here -- will still be
