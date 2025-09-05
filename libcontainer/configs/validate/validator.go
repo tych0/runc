@@ -274,7 +274,18 @@ func sysctl(config *configs.Config) error {
 				return fmt.Errorf("sysctl %q is not allowed as it conflicts with the OCI %q field", s, "hostname")
 			}
 		}
-		return fmt.Errorf("sysctl %q is not in a separate kernel namespace", s)
+
+		// namespaced in kernel commit 1cce1eea0aff ("inotify: Convert
+		// to using per-namespace limits") ~4.11-rc1, n.b.
+		// fs.inotify.max_queued_events was not namespaced, and still
+		// is not as of 6.17-rc4.
+		if s == "fs.inotify.max_user_instances" || s == "fs.inotify.max_user_watches" {
+			if !config.Namespaces.Contains(configs.NEWUSER) {
+				return fmt.Errorf("sysctl %q requires the user namespace", s)
+			}
+			continue
+		}
+		return fmt.Errorf("TYCHO sysctl %q is not in a separate kernel namespace", s)
 	}
 
 	return nil
